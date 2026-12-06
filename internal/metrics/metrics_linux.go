@@ -1,15 +1,17 @@
-//go:build linux || darwin
-
 package metrics
 
 import (
 	"fmt"
 	"time"
 
-	"github.com/Openscalers-dev/opencompute/internal/hardware"
+	//go get github.com/shirou/gopsutil/v4/cpu
 	"github.com/shirou/gopsutil/v4/cpu"
-	"github.com/shirou/gopsutil/v4/disk"
+
+	//go get github.com/shirou/gopsutil/v4/mem
 	"github.com/shirou/gopsutil/v4/mem"
+
+	//go get github.com/shirou/gopsutil/v4/disk
+	"github.com/shirou/gopsutil/v4/disk"
 )
 
 func GetCPUUsage() (float64, error) {
@@ -35,7 +37,7 @@ func GetMemoryUsage() (float64, error) {
 }
 
 func GetDiskUsage() (float64, error) {
-	usage, err := disk.Usage(hardware.SystemDiskPath())
+	usage, err := disk.Usage("/")
 	if err != nil {
 		return 0, fmt.Errorf("failed to get disk usage: %w", err)
 	}
