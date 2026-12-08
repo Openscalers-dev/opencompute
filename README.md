@@ -1,41 +1,57 @@
 # OpenScalers dataplane
 
-[Shared sprint board](https://github.com/orgs/Openscalers-dev/projects/1) · [Architecture](https://github.com/Openscalers-dev/.github/blob/main/docs/architecture.md)
+[Sprint board](https://github.com/orgs/Openscalers-dev/projects/1) · [Architecture](https://github.com/Openscalers-dev/.github/blob/main/docs/architecture.md)
 
-The worker agent discovers host hardware, registers with the control plane, and reports CPU, memory, and disk usage. It runs on Linux, Windows, and macOS. This repository is currently named `opencompute`; it will become `openscalers-dataplane`.
+The worker agent discovers host hardware, registers with the control plane, and reports CPU, memory, and disk usage. This repo is currently named `opencompute`; it will become `openscalers-dataplane`.
 
 ## Get started
 
-Install the Go toolchain listed in [go.mod](go.mod), currently **1.26.8**, then run these commands from the repository root:
+Install Git and [Go](https://go.dev/doc/install) using the version in [go.mod](go.mod), currently **1.26.8**. Docker is not needed for the current agent.
 
-Registration and heartbeats currently go to the hardcoded `https://api.openscalers.dev`. [#11](https://github.com/Openscalers-dev/opencompute/issues/11) adds configurable cluster URLs.
+Use Terminal on macOS/Linux or PowerShell on Windows. Already cloned? Start from the repo root and skip the first two commands.
+
+The agent sends hardware and metrics to **`https://api.openscalers.dev`**, even if you start a local CP. Configurable cluster URLs are tracked in [#11](https://github.com/Openscalers-dev/opencompute/issues/11).
 
 ```sh
-go mod download
-go test ./...
+git clone https://github.com/Openscalers-dev/opencompute.git
+cd opencompute
+go test -count=1 ./...
 go run .
 ```
 
-The local metrics endpoint is `http://127.0.0.1:9101/metrics`.
+Look for successful registration and heartbeat messages. Open `http://127.0.0.1:9101/metrics` for local metrics; samples update about every five seconds. If registration fails, the agent retries while local metrics continue. Check outbound HTTPS, port 9101, and write access to your user configuration directory.
 
-Stop the agent with **Ctrl+C**. Its node ID is saved in your OS user configuration directory under `opencompute/identity.json`; keep that file when updating so the machine retains its identity.
+## Build for your OS
 
-## macOS
+macOS requires version 12 or newer; Apple Silicon and Intel are supported. Build on the machine where you will run it.
 
-macOS 12 or newer is required. Apple Silicon and Intel builds are supported. To install a source build:
+**macOS / Linux:**
 
 ```sh
-mkdir -p "$HOME/.local/bin"
-CGO_ENABLED=0 go build -o "$HOME/.local/bin/opencompute-agent" .
-"$HOME/.local/bin/opencompute-agent"
+CGO_ENABLED=0 go build -o opencompute-agent .
+./opencompute-agent
 ```
 
-The agent needs outbound HTTPS, a free local port 9101, and write access to your user configuration directory. On macOS, identity is stored at `~/Library/Application Support/opencompute/identity.json`; disk metrics use `/System/Volumes/Data`.
+**Windows (PowerShell):**
 
-To update, stop the agent, rebuild, and restart. To remove it, delete the installed binary; remove the identity file only when you want a new node ID. Downloadable Mac releases require [signing and notarization](https://github.com/Openscalers-dev/opencompute/issues/9), which is required for the MVP. Current automatic releases publish Linux binaries.
+```powershell
+$env:CGO_ENABLED = "0"
+go build -o opencompute-agent.exe .
+.\opencompute-agent.exe
+```
 
-## How it fits
+Run the agent natively on the host you want to measure. WSL and Docker Desktop can report their Linux VM instead of the Windows or Mac host.
 
-The agent sends registration and metrics to the [control plane](https://github.com/Openscalers-dev/openscalers-control-plane), which stores them in PostgreSQL. Browser-script enrollment, Docker setup, and job execution are planned in the [MVP roadmap](https://github.com/Openscalers-dev/openscalers-control-plane/issues/1).
+## Identity and updates
 
-CI runs the regression suite on Linux, Windows, Apple Silicon macOS, and Intel macOS. Keep platform-specific changes behind the appropriate build tags and test existing behavior alongside new work.
+| OS | Saved node identity | Disk measured |
+| --- | --- | --- |
+| macOS | `~/Library/Application Support/opencompute/identity.json` | `/System/Volumes/Data` |
+| Linux | `~/.config/opencompute/identity.json`, or `$XDG_CONFIG_HOME/opencompute/identity.json` when set | `/` |
+| Windows | `%APPDATA%\opencompute\identity.json` | `%SystemDrive%\`, normally `C:\` |
+
+Stop with **Ctrl+C** before rebuilding and restarting. Keep the identity file to retain the node ID. To remove the agent, stop it and delete the binary; delete the identity only when you want a new node ID. There is no automatic startup service yet.
+
+Automatic releases currently publish Linux binaries only. Mac downloads need [signing and notarization](https://github.com/Openscalers-dev/opencompute/issues/9); Windows users build from source. CI runs regression tests on Linux, Windows, and both Mac architectures.
+
+Browser-script enrollment, Docker setup, and jobs are planned in the [MVP roadmap](https://github.com/Openscalers-dev/openscalers-control-plane/issues/1).
