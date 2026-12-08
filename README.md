@@ -1,43 +1,41 @@
-# OpenCompute
-Open-source compute infrastructure for managing containerized workloads across distributed hardware
+# OpenScalers dataplane
 
-The agent runs on Linux, Windows, and macOS. It discovers host hardware, registers with the OpenScalers control plane, and reports CPU, memory, and disk utilization.
+[Shared sprint board](https://github.com/orgs/Openscalers-dev/projects/1) · [Architecture](https://github.com/Openscalers-dev/.github/blob/main/docs/architecture.md)
 
-## Run the agent on macOS
+The worker agent discovers host hardware, registers with the control plane, and reports CPU, memory, and disk usage. It runs on Linux, Windows, and macOS. This repository is currently named `opencompute`; it will become `openscalers-dataplane`.
 
-The macOS builds require [macOS 12 Monterey or newer](https://go.dev/doc/go1.26#darwin). Build from source with the Go 1.26 toolchain specified in `go.mod`. GitHub Releases publishes Linux binaries only. The workflow builds macOS artifacts for validation while Developer ID signing and notarization are pending.
+## Get started
 
-### Install and run
+Install the Go toolchain listed in [go.mod](go.mod), currently **1.26.8**, then run these commands from the repository root:
 
-1. In the OpenCompute source checkout, build and install the agent.
+Registration and heartbeats currently go to the hardcoded `https://api.openscalers.dev`. [#11](https://github.com/Openscalers-dev/opencompute/issues/11) adds configurable cluster URLs.
 
-   ```sh
-   mkdir -p "$HOME/.local/bin"
-   CGO_ENABLED=0 go build -o "$HOME/.local/bin/opencompute-agent" .
-   ```
+```sh
+go mod download
+go test ./...
+go run .
+```
 
-2. Run `"$HOME/.local/bin/opencompute-agent"` in a terminal. The agent needs write access to your user configuration directory, outbound HTTPS access to `api.openscalers.dev`, and an available loopback port 9101. A standard macOS account is sufficient.
-3. Check the terminal for successful registration and heartbeat messages. To inspect local metrics, run `curl http://127.0.0.1:9101/metrics` from another terminal. Discovery and disk utilization use the writable startup Data volume at `/System/Volumes/Data`.
+The local metrics endpoint is `http://127.0.0.1:9101/metrics`.
 
-Press **Ctrl+C** to stop a foreground agent, or send **SIGTERM** to its process. The agent cancels in-flight control-plane requests and shuts down the metrics listener.
+Stop the agent with **Ctrl+C**. Its node ID is saved in your OS user configuration directory under `opencompute/identity.json`; keep that file when updating so the machine retains its identity.
 
-### Update or remove
+## macOS
 
-To update, stop the agent, check out the desired source version, run the same build command, and start the agent again. The same node ID is loaded from `~/Library/Application Support/opencompute/identity.json` on startup.
+macOS 12 or newer is required. Apple Silicon and Intel builds are supported. To install a source build:
 
-To remove the agent, stop it and delete `~/.local/bin/opencompute-agent`. Delete the identity file as well if you want a future installation to register with a new node ID.
+```sh
+mkdir -p "$HOME/.local/bin"
+CGO_ENABLED=0 go build -o "$HOME/.local/bin/opencompute-agent" .
+"$HOME/.local/bin/opencompute-agent"
+```
 
-### Validation for macOS onboarding
+The agent needs outbound HTTPS, a free local port 9101, and write access to your user configuration directory. On macOS, identity is stored at `~/Library/Application Support/opencompute/identity.json`; disk metrics use `/System/Volumes/Data`.
 
-Both architectures passed the Go test suite and executable smoke tests on macOS 26.5.2 with Go 1.26.8.
+To update, stop the agent, rebuild, and restart. To remove it, delete the installed binary; remove the identity file only when you want a new node ID. Downloadable Mac releases require [signing and notarization](https://github.com/Openscalers-dev/opencompute/issues/9), which is required for the MVP. Current automatic releases publish Linux binaries.
 
-| Build | Runtime used |
-| --- | --- |
-| `darwin/arm64` | Native Apple Silicon |
-| `darwin/amd64` | Rosetta on Apple Silicon |
+## How it fits
 
-The tests exercised registration, repeated heartbeats, recovery after dropped connections, and re-registration against a local test server. The executable smoke tests checked live Prometheus metrics, node ID reuse across four launches, and shutdown on SIGINT and SIGTERM. Linux and Windows agent and test binaries also cross-compiled for arm64 and amd64.
+The agent sends registration and metrics to the [control plane](https://github.com/Openscalers-dev/openscalers-control-plane), which stores them in PostgreSQL. Browser-script enrollment, Docker setup, and job execution are planned in the [MVP roadmap](https://github.com/Openscalers-dev/openscalers-control-plane/issues/1).
 
-What's Next
-- Tyler: add credentials for nodes authorization, onboard PiOS
-- Ryan: Set up one click download and configuration
+CI runs the regression suite on Linux, Windows, Apple Silicon macOS, and Intel macOS. Keep platform-specific changes behind the appropriate build tags and test existing behavior alongside new work.
